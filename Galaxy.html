@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Para July - Infinito</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <style>
+        body {
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #050505; /* Un negro más profundo */
+            font-family: 'Arial Rounded MT Bold', Arial, sans-serif;
+        }
+
+        #particles-js {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #letra-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="particles-js"></div>
+    <canvas id="letra-canvas"></canvas>
+
+    <script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
+
+    <script>
+        const canvas = document.getElementById("letra-canvas");
+        const ctx = canvas.getContext("2d");
+        let particles = [];
+        let mouse = { x: -1000, y: -1000, radius: 100 };
+
+        const mensajes = [
+            ["TE AMO", "MUCHO", "JULY"],
+            ["SOS", "LA", "MEJOR"],
+            ["FELICES", "3", "MESES"],
+            ["TE AMOOOOO"],
+            ["POR", "MUCHOS", "MAS"],
+        
+        ];
+        
+        let mensajeActual = 0;
+        const colores = ["#ff3366", "#ba55d3", "#00bfff", "#ffb6c1", "#ffffff", "#8a2be2"];
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener("resize", resize);
+        resize();
+
+        document.addEventListener("mousemove", (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+
+        function getPoints(textos) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Ajuste de tamaño de fuente
+            let sizeFactor = textos[0].length > 10 ? 0.05 : 0.08;
+            let fontSize = window.innerWidth <= 600 ? canvas.width * sizeFactor * 1.6 : canvas.width * sizeFactor;
+            
+            ctx.font = `bold ${fontSize}px Arial`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            const spacing = fontSize * 1.1;
+            const totalHeight = spacing * textos.length;
+            const startY = (canvas.height - totalHeight) / 2 + fontSize / 2;
+
+            textos.forEach((linea, i) => {
+                ctx.fillText(linea, canvas.width / 2, startY + i * spacing);
+            });
+
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            const points = [];
+            const step = window.innerWidth <= 600 ? 3 : 5;
+
+            for (let y = 0; y < canvas.height; y += step) {
+                for (let x = 0; x < canvas.width; x += step) {
+                    const alpha = imageData[(y * canvas.width + x) * 4 + 3];
+                    if (alpha > 128) {
+                        points.push({ x, y });
+                    }
+                }
+            }
+            return points;
+        }
+
+        function initParticles() {
+            for (let i = 0; i < 2500; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    vx: 0,
+                    vy: 0,
+                    tx: Math.random() * canvas.width,
+                    ty: Math.random() * canvas.height,
+                    color: colores[Math.floor(Math.random() * colores.length)],
+                    size: Math.random() * 2 + 0.5
+                });
+            }
+        }
+
+        function update() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach((p) => {
+                const dx = p.tx - p.x;
+                const dy = p.ty - p.y;
+                
+                // Interacción mouse
+                const mdx = p.x - mouse.x;
+                const mdy = p.y - mouse.y;
+                const mdist = Math.sqrt(mdx * mdx + mdy * mdy);
+                
+                if (mdist < mouse.radius) {
+                    const force = (mouse.radius - mdist) / mouse.radius;
+                    const angle = Math.atan2(mdy, mdx);
+                    p.vx += Math.cos(angle) * force * 4;
+                    p.vy += Math.sin(angle) * force * 4;
+                }
+
+                p.vx += dx * 0.02; 
+                p.vy += dy * 0.02;
+                p.vx *= 0.85; 
+                p.vy *= 0.85;
+                p.x += p.vx;
+                p.y += p.vy;
+
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            requestAnimationFrame(update);
+        }
+
+        function cambiarMensaje() {
+            // Lógica de ciclo infinito
+            if (mensajeActual >= mensajes.length) {
+                mensajeActual = 0; // Reiniciar el índice
+            }
+
+            const nuevosPuntos = getPoints(mensajes[mensajeActual]);
+            nuevosPuntos.sort(() => Math.random() - 0.5);
+
+            particles.forEach((p, i) => {
+                if (i < nuevosPuntos.length) {
+                    p.tx = nuevosPuntos[i].x;
+                    p.ty = nuevosPuntos[i].y;
+                } else {
+                    // Partículas extra se mueven a posiciones aleatorias suaves
+                    p.tx = (Math.random() - 0.5) * canvas.width + canvas.width / 2;
+                    p.ty = (Math.random() - 0.5) * canvas.height + canvas.height / 2;
+                }
+            });
+
+            mensajeActual++;
+            
+            // Tiempo que se queda cada palabra
+            let tiempoLectura = (mensajeActual === mensajes.length) ? 5000 : 3000;
+            setTimeout(cambiarMensaje, tiempoLectura);
+        }
+
+        particlesJS("particles-js", {
+            "particles": {
+                "number": { "value": 40 },
+                "color": { "value": "#ffffff" },
+                "opacity": { "value": 0.1 },
+                "size": { "value": 2 },
+                "move": { "enable": true, "speed": 0.3 }
+            }
+        });
+
+        initParticles();
+        update();
+        setTimeout(cambiarMensaje, 500);
+    </script>
+</body>
+</html>
